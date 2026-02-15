@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Furniture 3D Configurator</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --panel-width: 360px;
+        --panel-bg: rgba(255, 255, 255, 0.92);
+        --border: rgba(0, 0, 0, 0.1);
+        --text: #111;
+        --muted: #555;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        color: var(--text);
+        background: #fff;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr var(--panel-width);
+        width: 100%;
+        height: 100%;
+      }
+
+      #viewer {
+        position: relative;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f6f6f6 40%, #ececec 100%);
+      }
+
+      .title {
+        position: absolute;
+        top: 18px;
+        left: 20px;
+        padding: 8px 12px;
+        font-size: 0.9rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.75);
+        backdrop-filter: blur(4px);
+      }
+
+      .panel {
+        border-left: 1px solid var(--border);
+        background: var(--panel-bg);
+        backdrop-filter: blur(8px);
+        overflow-y: auto;
+        padding: 20px 16px 28px;
+      }
+
+      .panel h1 {
+        margin: 0 0 8px;
+        font-size: 1.2rem;
+      }
+
+      .panel p {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .group {
+        margin-bottom: 18px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        background: #fff;
+      }
+
+      .group h2 {
+        margin: 0 0 10px;
+        font-size: 0.9rem;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 0.8rem;
+        color: #2e2e2e;
+      }
+
+      input[type="file"],
+      input[type="color"],
+      select,
+      button {
+        width: 100%;
+        margin-top: 4px;
+        margin-bottom: 10px;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #fff;
+        font-size: 0.86rem;
+      }
+
+      input[type="range"] {
+        width: 100%;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      #status {
+        font-size: 0.78rem;
+        color: var(--muted);
+        line-height: 1.5;
+        min-height: 2.4em;
+      }
+
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      .swatch {
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        cursor: pointer;
+      }
+
+      @media (max-width: 980px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+
+        .panel {
+          border-left: 0;
+          border-top: 1px solid var(--border);
+          max-height: 46vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="layout">
+      <section id="viewer">
+        <div class="title">White Studio Preview</div>
+      </section>
+
+      <aside class="panel">
+        <h1>Furniture Configurator</h1>
+        <p>Upload a GLTF/GLB model, then try finishes, texture maps, and configuration presets.</p>
+
+        <div class="group">
+          <h2>1) Model upload</h2>
+          <label>
+            GLTF / GLB model
+            <input id="modelInput" type="file" accept=".gltf,.glb" />
+          </label>
+          <label>
+            HDR studio environment (optional)
+            <input id="hdrInput" type="file" accept=".hdr" />
+          </label>
+          <div id="status">Load a model to begin.</div>
+        </div>
+
+        <div class="group">
+          <h2>2) Materials</h2>
+          <label>
+            Material preset
+            <select id="materialPreset"></select>
+          </label>
+          <label>
+            Base color
+            <input id="baseColor" type="color" value="#d8d8d8" />
+          </label>
+          <div class="swatches" id="swatches"></div>
+          <button id="applyColorBtn">Apply color material</button>
+        </div>
+
+        <div class="group">
+          <h2>3) Texture maps</h2>
+          <label>Albedo / Base color<input id="albedoInput" type="file" accept="image/*" /></label>
+          <label>Normal<input id="normalInput" type="file" accept="image/*" /></label>
+          <div class="row">
+            <label>Roughness<input id="roughnessInput" type="file" accept="image/*" /></label>
+            <label>Metalness<input id="metalnessInput" type="file" accept="image/*" /></label>
+          </div>
+          <button id="applyTextureBtn">Apply uploaded texture set</button>
+        </div>
+
+        <div class="group">
+          <h2>4) Furniture configuration</h2>
+          <label>
+            Preset
+            <select id="configPreset">
+              <option value="default">Default</option>
+              <option value="compact">Compact</option>
+              <option value="lounge">Lounge</option>
+              <option value="display">Showroom Hero</option>
+            </select>
+          </label>
+          <label>
+            Rotation
+            <input id="rotationRange" type="range" min="0" max="360" value="12" />
+          </label>
+          <label>
+            Height offset
+            <input id="heightRange" type="range" min="-0.3" max="0.3" step="0.01" value="0" />
+          </label>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module">
+      import * as THREE from 'https://unpkg.com/three@0.160.1/build/three.module.js';
+      import { OrbitControls } from 'https://unpkg.com/three@0.160.1/examples/jsm/controls/OrbitControls.js';
+      import { GLTFLoader } from 'https://unpkg.com/three@0.160.1/examples/jsm/loaders/GLTFLoader.js';
+      import { RGBELoader } from 'https://unpkg.com/three@0.160.1/examples/jsm/loaders/RGBELoader.js';
+
+      const viewer = document.getElementById('viewer');
+      const statusEl = document.getElementById('status');
+      const modelInput = document.getElementById('modelInput');
+      const hdrInput = document.getElementById('hdrInput');
+      const materialPreset = document.getElementById('materialPreset');
+      const configPreset = document.getElementById('configPreset');
+      const baseColor = document.getElementById('baseColor');
+      const applyColorBtn = document.getElementById('applyColorBtn');
+      const applyTextureBtn = document.getElementById('applyTextureBtn');
+      const rotationRange = document.getElementById('rotationRange');
+      const heightRange = document.getElementById('heightRange');
+      const swatches = document.getElementById('swatches');
+
+      const albedoInput = document.getElementById('albedoInput');
+      const normalInput = document.getElementById('normalInput');
+      const roughnessInput = document.getElementById('roughnessInput');
+      const metalnessInput = document.getElementById('metalnessInput');
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#ffffff');
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      viewer.appendChild(renderer.domElement);
+
+      const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 0.01, 100);
+      camera.position.set(2.2, 1.4, 2.7);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.target.set(0, 0.4, 0);
+      controls.minDistance = 1;
+      controls.maxDistance = 10;
+      controls.maxPolarAngle = Math.PI / 2.01;
+
+      // Studio setup
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(6, 128),
+        new THREE.MeshStandardMaterial({ color: '#f6f6f6', roughness: 0.88, metalness: 0 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const keyLight = new THREE.DirectionalLight('#ffffff', 2.5);
+      keyLight.position.set(3.4, 4.2, 2.5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.bias = -0.0001;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.RectAreaLight('#ffffff', 3.5, 5, 4.5);
+      fillLight.position.set(-2.2, 1.8, 2.1);
+      fillLight.lookAt(0, 0.5, 0);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight('#ffffff', 1.2);
+      rimLight.position.set(-2.8, 2.2, -3.2);
+      scene.add(rimLight);
+
+      const hemi = new THREE.HemisphereLight('#ffffff', '#dcdcdc', 0.65);
+      scene.add(hemi);
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new THREE.Scene(), 0.04).texture;
+
+      const loader = new GLTFLoader();
+      const textureLoader = new THREE.TextureLoader();
+
+      let activeModel = null;
+      let modelMeshes = [];
+
+      const presetDefinitions = {
+        'Polar White': { color: '#ecebea', roughness: 0.42, metalness: 0.02, clearcoat: 0.35 },
+        'Walnut Veneer': { color: '#87634d', roughness: 0.58, metalness: 0.03, clearcoat: 0.15 },
+        'Graphite Matte': { color: '#2f3133', roughness: 0.8, metalness: 0.1, clearcoat: 0.04 },
+        'Brushed Metal': { color: '#adb0b4', roughness: 0.22, metalness: 0.82, clearcoat: 0.2 },
+        'Velvet Beige': { color: '#b7a187', roughness: 0.73, metalness: 0.02, clearcoat: 0.07 }
+      };
+
+      Object.keys(presetDefinitions).forEach((name) => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        materialPreset.appendChild(opt);
+      });
+
+      ['#f0ece4', '#cab8a1', '#8c6b52', '#646a72', '#ececec', '#1f1f1f'].forEach((hex) => {
+        const button = document.createElement('button');
+        button.className = 'swatch';
+        button.style.background = hex;
+        button.type = 'button';
+        button.addEventListener('click', () => {
+          baseColor.value = rgbToHex(hex);
+          applyColorMaterial({ color: hex, roughness: 0.62, metalness: 0.05, clearcoat: 0.16 });
+        });
+        swatches.appendChild(button);
+      });
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+      }
+
+      function rgbToHex(value) {
+        const color = new THREE.Color(value);
+        return `#${color.getHexString()}`;
+      }
+
+      function getTargetMeshes() {
+        if (!activeModel) return [];
+        return modelMeshes.filter((mesh) => mesh.visible);
+      }
+
+      function applyMaterialToModel(materialFactory) {
+        getTargetMeshes().forEach((mesh) => {
+          const mat = materialFactory();
+          if (mesh.material?.map) mat.map = mesh.material.map;
+          if (mesh.material?.normalMap) mat.normalMap = mesh.material.normalMap;
+          mat.needsUpdate = true;
+          mesh.material = mat;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+        });
+      }
+
+      function applyColorMaterial(props) {
+        applyMaterialToModel(
+          () =>
+            new THREE.MeshPhysicalMaterial({
+              color: props.color,
+              roughness: props.roughness,
+              metalness: props.metalness,
+              clearcoat: props.clearcoat,
+              envMapIntensity: 1.5
+            })
+        );
+      }
+
+      async function loadTextureMap(fileInput) {
+        const file = fileInput.files?.[0];
+        if (!file) return null;
+        const url = URL.createObjectURL(file);
+        const tex = await textureLoader.loadAsync(url);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+        return tex;
+      }
+
+      async function applyUploadedTextures() {
+        if (!activeModel) {
+          setStatus('Please upload a GLTF/GLB model first.');
+          return;
+        }
+
+        setStatus('Loading texture maps...');
+        const [albedo, normal, roughness, metalness] = await Promise.all([
+          loadTextureMap(albedoInput),
+          loadTextureMap(normalInput),
+          loadTextureMap(roughnessInput),
+          loadTextureMap(metalnessInput)
+        ]);
+
+        getTargetMeshes().forEach((mesh) => {
+          const material = new THREE.MeshPhysicalMaterial({
+            map: albedo,
+            normalMap: normal,
+            roughnessMap: roughness,
+            metalnessMap: metalness,
+            color: albedo ? '#ffffff' : baseColor.value,
+            roughness: roughness ? 1 : 0.65,
+            metalness: metalness ? 1 : 0.08,
+            envMapIntensity: 1.8,
+            clearcoat: 0.2
+          });
+          material.needsUpdate = true;
+          mesh.material = material;
+        });
+
+        setStatus('Uploaded textures applied to visible furniture meshes.');
+      }
+
+      function fitCameraToModel(root) {
+        const box = new THREE.Box3().setFromObject(root);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const fov = (camera.fov * Math.PI) / 180;
+        const distance = Math.abs(maxDim / Math.sin(fov / 2)) * 0.8;
+
+        camera.position.set(center.x + distance * 0.85, center.y + distance * 0.45, center.z + distance * 0.95);
+        controls.target.copy(center);
+        controls.update();
+      }
+
+      function applyConfiguration(preset) {
+        if (!activeModel) return;
+
+        const baseY = parseFloat(heightRange.value);
+        const yaw = THREE.MathUtils.degToRad(parseFloat(rotationRange.value));
+
+        const named = {
+          compact: { scale: [0.88, 0.88, 0.88], yOffset: 0.0 },
+          lounge: { scale: [1.06, 1.0, 1.1], yOffset: 0.03 },
+          display: { scale: [1.1, 1.1, 1.1], yOffset: 0.06 },
+          default: { scale: [1, 1, 1], yOffset: 0 }
+        };
+
+        const config = named[preset] || named.default;
+        activeModel.scale.set(...config.scale);
+        activeModel.position.y = baseY + config.yOffset;
+        activeModel.rotation.y = yaw;
+
+        modelMeshes.forEach((mesh) => {
+          const n = mesh.name.toLowerCase();
+          if (n.includes('headrest') || n.includes('armrest') || n.includes('drawer')) {
+            if (preset === 'compact' && n.includes('headrest')) mesh.visible = false;
+            else if (preset === 'lounge' && n.includes('drawer')) mesh.visible = false;
+            else mesh.visible = true;
+          } else {
+            mesh.visible = true;
+          }
+        });
+      }
+
+      async function loadModelFile(file) {
+        if (!file) return;
+
+        const url = URL.createObjectURL(file);
+        setStatus('Loading model...');
+
+        try {
+          const gltf = await loader.loadAsync(url);
+
+          if (activeModel) {
+            scene.remove(activeModel);
+          }
+
+          activeModel = gltf.scene;
+          modelMeshes = [];
+
+          activeModel.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              modelMeshes.push(obj);
+              if (!obj.material || Array.isArray(obj.material)) {
+                obj.material = new THREE.MeshPhysicalMaterial({ color: '#d8d8d8', roughness: 0.6, metalness: 0.1 });
+              }
+            }
+          });
+
+          scene.add(activeModel);
+          applyConfiguration(configPreset.value);
+          fitCameraToModel(activeModel);
+          applyColorMaterial(presetDefinitions[materialPreset.value]);
+          setStatus(`Loaded "${file.name}" with ${modelMeshes.length} mesh parts.`);
+        } catch (err) {
+          console.error(err);
+          setStatus('Could not load model. Ensure the file is valid GLTF/GLB.');
+        }
+      }
+
+      async function loadHdr(file) {
+        if (!file) return;
+        setStatus('Loading HDR environment...');
+        const url = URL.createObjectURL(file);
+        try {
+          const hdrTexture = await new RGBELoader().loadAsync(url);
+          hdrTexture.mapping = THREE.EquirectangularReflectionMapping;
+          const envTex = pmrem.fromEquirectangular(hdrTexture).texture;
+          scene.environment = envTex;
+          hdrTexture.dispose();
+          setStatus('HDR environment applied.');
+        } catch {
+          setStatus('Failed to load HDR.');
+        }
+      }
+
+      modelInput.addEventListener('change', (e) => loadModelFile(e.target.files?.[0]));
+      hdrInput.addEventListener('change', (e) => loadHdr(e.target.files?.[0]));
+
+      materialPreset.addEventListener('change', () => {
+        const preset = presetDefinitions[materialPreset.value];
+        if (preset) applyColorMaterial(preset);
+      });
+
+      applyColorBtn.addEventListener('click', () => {
+        applyColorMaterial({
+          color: baseColor.value,
+          roughness: 0.62,
+          metalness: 0.05,
+          clearcoat: 0.16
+        });
+      });
+
+      applyTextureBtn.addEventListener('click', applyUploadedTextures);
+      configPreset.addEventListener('change', () => applyConfiguration(configPreset.value));
+      rotationRange.addEventListener('input', () => applyConfiguration(configPreset.value));
+      heightRange.addEventListener('input', () => applyConfiguration(configPreset.value));
+
+      window.addEventListener('resize', () => {
+        const { clientWidth, clientHeight } = viewer;
+        camera.aspect = clientWidth / clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(clientWidth, clientHeight);
+      });
+
+      (function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      })();
+    </script>
+  </body>
+</html>
